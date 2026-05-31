@@ -5,6 +5,9 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadIndex
 import androidx.media3.exoplayer.offline.DownloadManager
 import com.google.common.base.Preconditions
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
@@ -17,6 +20,8 @@ class DownloadTracker(downloadManager: DownloadManager) {
     private val listeners: CopyOnWriteArraySet<Listener> = CopyOnWriteArraySet()
     private val downloads: HashMap<Uri, Download> = HashMap()
     private val downloadIndex: DownloadIndex = downloadManager.downloadIndex
+    private val _activeDownloads = MutableStateFlow<List<DownloadProgress>>(emptyList())
+    val activeDownloads: StateFlow<List<DownloadProgress>> = _activeDownloads.asStateFlow()
 
     init {
         downloadManager.addListener(DownloadManagerListener())
@@ -46,6 +51,13 @@ class DownloadTracker(downloadManager: DownloadManager) {
         return download != null && download.state == Download.STATE_FAILED
     }
 
+    private fun publishChanges() {
+        _activeDownloads.value = downloads.values.mapNotNull(Download::toProgress)
+        for (listener in listeners) {
+            listener.onDownloadsChanged()
+        }
+    }
+
     private fun loadDownloads() {
         try {
             downloadIndex.getDownloads().use { loadedDownloads ->
@@ -53,6 +65,7 @@ class DownloadTracker(downloadManager: DownloadManager) {
                     val download = loadedDownloads.download
                     downloads[download.request.uri] = download
                 }
+                publishChanges()
             }
         } catch (e: IOException) {
             Timber.e(e, "Failed to load downloads")
@@ -66,16 +79,12 @@ class DownloadTracker(downloadManager: DownloadManager) {
             finalException: Exception?,
         ) {
             downloads[download.request.uri] = download
-            for (listener in listeners) {
-                listener.onDownloadsChanged()
-            }
+            publishChanges()
         }
 
         override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
             downloads.remove(download.request.uri)
-            for (listener in listeners) {
-                listener.onDownloadsChanged()
-            }
+            publishChanges()
         }
     }
 }

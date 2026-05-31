@@ -22,6 +22,7 @@ import org.jellyfin.mobile.utils.Constants
 import org.jellyfin.mobile.utils.extensions.addFragment
 import org.jellyfin.mobile.utils.removeDownload
 import org.jellyfin.mobile.utils.requestDownload
+import org.jellyfin.mobile.utils.requestDownloads
 import org.jellyfin.mobile.webapp.WebappFunctionChannel
 import timber.log.Timber
 
@@ -77,6 +78,11 @@ class ActivityEventHandler(
             is ActivityEvent.DownloadFile -> {
                 lifecycleScope.launch {
                     with(event) { requestDownload(uri, filename) }
+                }
+            }
+            is ActivityEvent.DownloadFiles -> {
+                lifecycleScope.launch {
+                    requestDownloads(event.files)
                 }
             }
             is ActivityEvent.RemoveDownload -> {

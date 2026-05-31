@@ -26,6 +26,8 @@ import org.jellyfin.mobile.R
 import org.jellyfin.mobile.app.AppPreferences
 import org.jellyfin.mobile.data.dao.DownloadDao
 import org.jellyfin.mobile.data.entity.DownloadEntity
+import org.jellyfin.mobile.downloads.DownloadFileRequest
+import org.jellyfin.mobile.downloads.DownloadQuality
 import org.jellyfin.mobile.downloads.DownloadMethod
 import org.jellyfin.mobile.downloads.DownloadUtils
 import org.jellyfin.mobile.downloads.JellyfinDownloadService
@@ -64,7 +66,14 @@ fun WebViewFragment.requestNoBatteryOptimizations(rootView: CoordinatorLayout) {
 }
 
 suspend fun MainActivity.requestDownload(uri: Uri, filename: String) {
+    requestDownloads(listOf(DownloadFileRequest(uri, filename, filename)))
+}
+
+suspend fun MainActivity.requestDownloads(files: List<DownloadFileRequest>) {
+    if (files.isEmpty()) return
+
     val appPreferences: AppPreferences = get()
+    val downloadQuality = requestDownloadQuality()
 
     val downloadMethod = appPreferences.downloadMethod ?: suspendCancellableCoroutine { continuation ->
         AlertDialog.Builder(this)
@@ -103,9 +112,32 @@ suspend fun MainActivity.requestDownload(uri: Uri, filename: String) {
     }
 
     if (permissionResult) {
-        val downloadUtils = DownloadUtils(this, filename, uri.toString(), downloadMethod)
-        downloadUtils.download()
+        files.forEach { file ->
+            val downloadUtils = DownloadUtils(
+                this,
+                file.filename,
+                downloadQuality.applyTo(file.uri).toString(),
+                downloadMethod,
+                downloadQuality.takeUnless { it.isOriginal },
+            )
+            downloadUtils.download()
+        }
     }
+}
+
+private suspend fun MainActivity.requestDownloadQuality(): DownloadQuality = suspendCancellableCoroutine { continuation ->
+    val options = DownloadQuality.PRESETS
+
+    AlertDialog.Builder(this)
+        .setTitle(R.string.download_quality_title)
+        .setSingleChoiceItems(options.map(DownloadQuality::label).toTypedArray(), 0) { dialog, which ->
+            continuation.resume(options[which])
+            dialog.dismiss()
+        }
+        .setOnCancelListener {
+            continuation.cancel(null)
+        }
+        .show()
 }
 suspend fun MainActivity.removeDownload(download: LocalJellyfinMediaSource, force: Boolean = false) {
     if (!force) {

@@ -3,6 +3,7 @@ package org.jellyfin.mobile.player.source
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.descriptors.element
@@ -26,6 +27,7 @@ class JellyfinMediaSourceSerializer : KSerializer<LocalJellyfinMediaSource> {
         element<String>("downloadFolderUri")
         element<String>("downloadedFileUri")
         element<Long>("downloadSize")
+        element<String?>("downloadQuality", isOptional = true)
     }
 
     @SuppressWarnings("MagicNumber")
@@ -38,6 +40,7 @@ class JellyfinMediaSourceSerializer : KSerializer<LocalJellyfinMediaSource> {
             encodeStringElement(descriptor, 4, value.localDirectoryUri)
             encodeStringElement(descriptor, 5, value.remoteFileUri)
             encodeLongElement(descriptor, 6, value.downloadSize)
+            encodeNullableSerializableElement(descriptor, 7, String.serializer(), value.downloadQuality)
         }
 
     @SuppressWarnings("MagicNumber")
@@ -50,6 +53,7 @@ class JellyfinMediaSourceSerializer : KSerializer<LocalJellyfinMediaSource> {
             var downloadFolderUri: String? = null
             var downloadedFileUri: String? = null
             var downloadSize: Long? = null
+            var downloadQuality: String? = null
 
             while (true) {
                 when (val index = decodeElementIndex(descriptor)) {
@@ -60,6 +64,7 @@ class JellyfinMediaSourceSerializer : KSerializer<LocalJellyfinMediaSource> {
                     4 -> downloadFolderUri = decodeStringElement(descriptor, 4)
                     5 -> downloadedFileUri = decodeStringElement(descriptor, 5)
                     6 -> downloadSize = decodeLongElement(descriptor, 6)
+                    7 -> downloadQuality = decodeNullableSerializableElement(descriptor, 7, String.serializer())
                     CompositeDecoder.DECODE_DONE -> break
                     else -> throw SerializationException("Unknown index $index")
                 }
@@ -73,6 +78,7 @@ class JellyfinMediaSourceSerializer : KSerializer<LocalJellyfinMediaSource> {
                 localDirectoryUri = requireNotNull(downloadFolderUri) { "Media source has no download folder uri" },
                 remoteFileUri = requireNotNull(downloadedFileUri) { "Media source has no downloaded file uri" },
                 downloadSize = requireNotNull(downloadSize) { "Media source has no download size" },
+                downloadQuality = downloadQuality,
             )
         }
 }

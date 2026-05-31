@@ -16,10 +16,17 @@ class LocalJellyfinMediaSource(
     val localDirectoryUri: String,
     val remoteFileUri: String,
     val downloadSize: Long,
+    val downloadQuality: String? = null,
 ) : JellyfinMediaSource(itemId, item, sourceInfo, playSessionId, playbackDetails) {
     override val playMethod: PlayMethod = PlayMethod.DIRECT_PLAY
 
-    constructor(source: JellyfinMediaSource, downloadFolder: String, downloadUrl: String, downloadSize: Long) : this(
+    constructor(
+        source: JellyfinMediaSource,
+        downloadFolder: String,
+        downloadUrl: String,
+        downloadSize: Long,
+        downloadQuality: String? = null,
+    ) : this(
         source.itemId,
         source.item,
         source.sourceInfo,
@@ -28,5 +35,6 @@ class LocalJellyfinMediaSource(
         downloadFolder,
         downloadUrl,
         downloadSize,
+        downloadQuality,
     )
 }

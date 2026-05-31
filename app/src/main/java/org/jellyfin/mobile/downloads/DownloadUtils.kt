@@ -55,6 +55,7 @@ class DownloadUtils(
     private val filename: String,
     private val downloadURL: String,
     private val downloadMethod: Int,
+    private val downloadQuality: DownloadQuality? = null,
 ) : KoinComponent {
     private val mainActivity: MainActivity = context as MainActivity
     private val downloadFolder: File
@@ -164,9 +165,10 @@ class DownloadUtils(
     private fun downloadMediaFile(jellyfinMediaSource: JellyfinMediaSource) {
         val downloadUri = downloadURL.toUri()
         val cacheKey = downloadURL.toUri().extractId()
+        val title = jellyfinMediaSource.item!!.name!! + downloadQualityLabelSuffix()
 
         val downloadRequest = DownloadRequest.Builder(contentId, downloadUri)
-            .setData(jellyfinMediaSource.item!!.name!!.encodeToByteArray())
+            .setData(title.encodeToByteArray())
             .setCustomCacheKey(cacheKey)
             .build()
         DownloadService.sendAddDownload(
@@ -200,6 +202,7 @@ class DownloadUtils(
             downloadFolder.canonicalPath,
             downloadURL,
             downloadTracker.getDownloadSize(downloadURL.toUri()),
+            downloadQuality?.label,
         ).also {
             downloadDao.insert(DownloadEntity(it))
         }
@@ -221,8 +224,8 @@ class DownloadUtils(
         }
 
         val downloadRequest = DownloadManager.Request(downloadURL.toUri())
-            .setTitle(jellyfinMediaSource.getName(context))
-            .setDescription(context.getString(R.string.downloading))
+            .setTitle(jellyfinMediaSource.getName(context) + downloadQualityLabelSuffix())
+            .setDescription(context.getString(downloadQuality?.let { R.string.download_transcoding_state } ?: R.string.downloading))
             .setDestinationUri(Uri.fromFile(File(appPreferences.downloadLocation, filename)))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
 
@@ -263,6 +266,8 @@ class DownloadUtils(
             notificationManager?.createNotificationChannel(notificationChannel)
         }
     }
+
+    private fun downloadQualityLabelSuffix(): String = downloadQuality?.let { " (${it.label})" }.orEmpty()
 
     private inner class JellyfinDownloadTracker(val jellyfinMediaSource: JellyfinMediaSource) : DownloadTracker.Listener {
         override fun onDownloadsChanged() {

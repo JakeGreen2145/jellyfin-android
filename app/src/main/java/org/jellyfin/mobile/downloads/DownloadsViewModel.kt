@@ -19,10 +19,15 @@ class DownloadsViewModel : ViewModel(), KoinComponent {
 
     private val downloadDao: DownloadDao by inject()
     private val activityEventHandler: ActivityEventHandler by inject()
+    private val downloadTracker = DownloadServiceUtil.getDownloadTracker()
 
     val downloads: StateFlow<List<DownloadEntity>> = downloadDao
         .getAllDownloads()
         .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
+
+    val activeDownloads: StateFlow<List<DownloadProgress>> = downloadTracker
+        .activeDownloads
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
 
     fun playDownload(download: DownloadEntity) {

@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.scheduler.Scheduler
 import org.jellyfin.mobile.R
 import org.jellyfin.mobile.utils.Constants
 import org.jellyfin.mobile.utils.extensions.toFileSize
+import java.util.Locale
 
 class JellyfinDownloadService : DownloadService(
     Constants.DOWNLOAD_NOTIFICATION_ID,
@@ -43,9 +44,13 @@ class JellyfinDownloadService : DownloadService(
     override fun getForegroundNotification(downloads: MutableList<Download>, notMetRequirements: Int): Notification {
         val inboxStyle = NotificationCompat.InboxStyle()
 
-        downloads.forEach { download ->
-            val progress = download.percentDownloaded
-            inboxStyle.addLine("${Util.fromUtf8Bytes(download.request.data)} - ${progress.toInt()}%")
+        downloads.mapNotNull(Download::toProgress).forEach { download ->
+            val progress = if (download.isDeterminate) {
+                " - ${download.progress.toInt()}%"
+            } else {
+                ""
+            }
+            inboxStyle.addLine("${download.title} - ${download.state.toText(this)}$progress")
         }
 
         return NotificationCompat.Builder(this, Constants.DOWNLOAD_NOTIFICATION_CHANNEL_ID)
@@ -56,6 +61,12 @@ class JellyfinDownloadService : DownloadService(
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setStyle(inboxStyle)
             .build()
+    }
+
+    private fun DownloadProgressState.toText(context: Context): String = when (this) {
+        DownloadProgressState.PREPARING -> context.getString(R.string.download_preparing_state)
+        DownloadProgressState.TRANSCODING -> context.getString(R.string.download_transcoding_state)
+        DownloadProgressState.DOWNLOADING -> context.getString(R.string.downloading).lowercase(Locale.getDefault())
     }
 
     private class TerminalStateNotificationHelper(
